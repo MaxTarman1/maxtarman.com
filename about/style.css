@@ -5,23 +5,6 @@
   border-radius: 16px;
 }
 
-
-
-
-
-#top-artists a {
-  color: inherit;
-  font-weight: 600;
-}
-
-#top-artists li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-
-
 #top-artists {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -29,6 +12,21 @@
   padding: 0;
   list-style: none;
 }
+
+#top-artists a {
+  color: inherit;
+  font-weight: 600;
+}
+
+
+
+.artist-image {
+  display: block;
+  width: 64px;
+  height: auto;
+}
+
+
 
 #top-artists li {
   display: flex;
