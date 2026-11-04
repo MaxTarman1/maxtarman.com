@@ -21,7 +21,17 @@
 
     <section class="music-section">
         <h2>What I'm listening to</h2>
-        <p>My top artists over the past seven days, via Last.fm.</p>
+        <p>My top artists on Last.fm.</p>
+
+<label for="music-period">Time period:</label>
+<select id="music-period">
+  <option value="7day" selected>Past 7 days</option>
+  <option value="1month">Past month</option>
+  <option value="3month">Past 3 months</option>
+  <option value="6month">Past 6 months</option>
+  <option value="12month">Past year</option>
+  <option value="overall">All time</option>
+</select>
         <ol id="top-artists"></ol>
         <p id="music-status">Loading music...</p>
     </section>
@@ -49,7 +59,7 @@
       method: "user.gettopartists",
       user: "Fluffy205",
       api_key: "a78c6ea34df690fbf71a81bc40be553a",
-      period: "7day",
+    period: document.getElementById("music-period").value,
       limit: "20",
       format: "json"
     });
@@ -114,7 +124,9 @@
     }
   }
 
-  loadMusic();
+document.getElementById("music-period").addEventListener("change", loadMusic);
+
+loadMusic();
 </script>
 </body>
 </html>
