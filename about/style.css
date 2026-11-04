@@ -82,3 +82,17 @@
     grid-template-columns: 1fr;
   }
 }
+#music-period {
+  margin: 0.5rem 0 0.5rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #666;
+  border-radius: 8px;
+  background-color: #222;
+  color: #fff;
+  font: inherit;
+}
+
+#music-period:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
