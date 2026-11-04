@@ -96,20 +96,16 @@
 
   // Load images independently so rankings appear immediately.
   getArtistImage(artist.name).then(spotify => {
-    if (!spotify?.image || !spotify?.spotifyUrl) return;
+    if (!spotify?.image) return;
 
-    const imageLink = document.createElement("a");
-    imageLink.href = spotify.spotifyUrl;
-    imageLink.target = "_blank";
-    imageLink.rel = "noopener noreferrer";
-    imageLink.setAttribute("aria-label", `${artist.name} on Spotify`);
 
     const image = document.createElement("img");
     image.src = spotify.image;
     image.alt = artist.name;
     image.className = "artist-image";
     image.loading = "lazy";
-    item.prepend(imageLink);
+
+    item.prepend(image);
   });
 }
 
