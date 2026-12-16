@@ -79,18 +79,8 @@
         <h1>My Music Taste</h1>
         <p>Explore my Last.fm listening stats and recently played tracks.</p>
 
-        <form id="lastfm-form" class="music-form">
-            <label for="username">Last.fm username</label>
-            <input id="username" name="username" value="Fluffy205" required autocomplete="username">
 
-            <label for="api-key">Last.fm API key</label>
-            <input id="api-key" name="api-key" type="password" required autocomplete="off">
-            <p>Your key is sent to Last.fm for these requests and is not saved by this page.</p>
-
-            <button type="submit">Load my music</button>
-        </form>
-
-        <p id="status" role="status" aria-live="polite">Enter your Last.fm API key to load your listening information.</p>
+        <p id="status" role="status" aria-live="polite">Loading Last.fm listening information…</p>
 
         <section id="profile" class="music-card" aria-live="polite" hidden></section>
         <div class="music-grid">
@@ -101,8 +91,7 @@
     </main>
 
     <script>
-        const apiUrl = 'https://ws.audioscrobbler.com/2.0/';
-        const form = document.getElementById('lastfm-form');
+        const apiUrl = '/api/lastfm';
         const status = document.getElementById('status');
         const sections = {
             profile: document.getElementById('profile'),
@@ -111,13 +100,8 @@
             recent: document.getElementById('recent-tracks')
         };
 
-        async function lastfm(method, username, apiKey, limit) {
-            const params = new URLSearchParams({
-                method,
-                user: username,
-                api_key: apiKey,
-                format: 'json'
-            });
+        async function lastfm(method, limit) {
+            const params = new URLSearchParams({ method });
             if (limit) {
                 params.set('limit', limit);
             }
@@ -173,27 +157,15 @@
             return track.artist && (track.artist.name || track.artist['#text']) || 'Unknown artist';
         }
 
-        form.addEventListener('submit', async event => {
-            event.preventDefault();
-            const username = document.getElementById('username').value.trim();
-            const apiKey = document.getElementById('api-key').value.trim();
-            if (!username || !apiKey) {
-                status.textContent = 'Enter both a Last.fm username and API key.';
-                return;
-            }
-
+        async function loadMusic() {
             status.textContent = 'Loading Last.fm listening information…';
-            form.querySelector('button').disabled = true;
-            Object.values(sections).forEach(section => {
-                section.hidden = true;
-            });
 
             try {
                 const [profileData, artistsData, tracksData, recentData] = await Promise.all([
-                    lastfm('user.getinfo', username, apiKey),
-                    lastfm('user.gettopartists', username, apiKey, 5),
-                    lastfm('user.gettoptracks', username, apiKey, 5),
-                    lastfm('user.getrecenttracks', username, apiKey, 10)
+                    lastfm('user.getinfo'),
+                    lastfm('user.gettopartists', 5),
+                    lastfm('user.gettoptracks', 5),
+                    lastfm('user.getrecenttracks', 10)
                 ]);
                 const profile = profileData.user;
                 if (!profile) {
@@ -204,7 +176,7 @@
                 addText(sections.profile, 'h2', profile.name + ' on Last.fm');
                 addText(sections.profile, 'p', (profile.playcount || '0') + ' total scrobbles');
                 const profileLink = document.createElement('a');
-                profileLink.href = 'https://www.last.fm/user/' + encodeURIComponent(username);
+                profileLink.href = 'https://www.last.fm/user/' + encodeURIComponent(profile.name);
                 profileLink.textContent = 'View Last.fm profile';
                 profileLink.rel = 'noopener noreferrer';
                 sections.profile.appendChild(profileLink);
@@ -238,13 +210,13 @@
                     }
                 });
 
-                status.textContent = 'Your Last.fm music information is up to date.';
+                status.textContent = 'Up to date.';
             } catch (error) {
                 status.textContent = error.message || 'Could not load Last.fm information.';
-            } finally {
-                form.querySelector('button').disabled = false;
             }
-        });
+        }
+
+        loadMusic();
     </script>
 </body>
 </html>
