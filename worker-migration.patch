@@ -1,0 +1,94 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..cf53edc
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,3 @@
++.dev.vars
++node_modules/
++.wrangler/
+diff --git a/about.html b/public/about.html
+similarity index 100%
+rename from about.html
+rename to public/about.html
+diff --git a/contact.html b/public/contact.html
+similarity index 100%
+rename from contact.html
+rename to public/contact.html
+diff --git a/general.css b/public/general.css
+similarity index 100%
+rename from general.css
+rename to public/general.css
+diff --git a/index.html b/public/index.html
+similarity index 100%
+rename from index.html
+rename to public/index.html
+diff --git a/nav.html b/public/nav.html
+similarity index 100%
+rename from nav.html
+rename to public/nav.html
+diff --git a/projects.html b/public/projects.html
+similarity index 100%
+rename from projects.html
+rename to public/projects.html
+diff --git a/projects/music_taste.html b/public/projects/music_taste.html
+similarity index 100%
+rename from projects/music_taste.html
+rename to public/projects/music_taste.html
+diff --git a/functions/api/lastfm.js b/src/worker.js
+similarity index 73%
+rename from functions/api/lastfm.js
+rename to src/worker.js
+index e3b99a8..95cfa5d 100644
+--- a/functions/api/lastfm.js
++++ b/src/worker.js
+@@ -1,6 +1,19 @@
+-// Cloudflare Pages Function: GET /api/lastfm?method=user.gettopartists&limit=5
++// Cloudflare Worker: serves the site from public/ and answers GET /api/lastfm?method=...&limit=...
+ // Reads the Last.fm key from the LASTFM_API_KEY environment variable so it never reaches the browser.
+ 
++export default {
++  async fetch(request, env) {
++    const url = new URL(request.url);
++    if (url.pathname === '/api/lastfm') {
++      if (request.method !== 'GET') {
++        return json({ error: 'Method not allowed.' }, 405);
++      }
++      return handleLastfm(request, env);
++    }
++    return env.ASSETS.fetch(request);
++  },
++};
++
+ const ALLOWED_METHODS = new Set([
+   'user.getinfo',
+   'user.gettopartists',
+@@ -8,7 +21,7 @@ const ALLOWED_METHODS = new Set([
+   'user.getrecenttracks',
+ ]);
+ 
+-export async function onRequestGet({ request, env }) {
++async function handleLastfm(request, env) {
+   if (!env.LASTFM_API_KEY) {
+     return json({ error: 'Server is missing LASTFM_API_KEY.' }, 500);
+   }
+diff --git a/wrangler.jsonc b/wrangler.jsonc
+new file mode 100644
+index 0000000..edcdade
+--- /dev/null
++++ b/wrangler.jsonc
+@@ -0,0 +1,14 @@
++{
++  "$schema": "node_modules/wrangler/config-schema.json",
++  // Must match the Worker's name in the Cloudflare dashboard.
++  "name": "maxtarman",
++  "main": "src/worker.js",
++  "compatibility_date": "2026-12-01",
++  "assets": {
++    "directory": "./public",
++    "binding": "ASSETS",
++    "run_worker_first": ["/api/*"]
++  },
++  // Keeps the key in the dashboard from being wiped on each deploy.
++  "keep_vars": true
++}
