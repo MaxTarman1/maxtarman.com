@@ -1,18 +1,5 @@
-// Cloudflare Worker: serves the site from public/ and answers GET /api/lastfm?method=...&limit=...
+// Cloudflare Pages Function: answers GET /api/lastfm?method=...&limit=...
 // Reads the Last.fm key from the LASTFM_API_KEY environment variable so it never reaches the browser.
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === '/api/lastfm') {
-      if (request.method !== 'GET') {
-        return json({ error: 'Method not allowed.' }, 405);
-      }
-      return handleLastfm(request, env);
-    }
-    return env.ASSETS.fetch(request);
-  },
-};
 
 const ALLOWED_METHODS = new Set([
   'user.getinfo',
@@ -21,7 +8,7 @@ const ALLOWED_METHODS = new Set([
   'user.getrecenttracks',
 ]);
 
-async function handleLastfm(request, env) {
+export async function onRequestGet({ request, env }) {
   if (!env.LASTFM_API_KEY) {
     return json({ error: 'Server is missing LASTFM_API_KEY.' }, 500);
   }
@@ -56,6 +43,10 @@ async function handleLastfm(request, env) {
       'Cache-Control': 'public, max-age=60',
     },
   });
+}
+
+export function onRequest() {
+  return json({ error: 'Method not allowed.' }, 405);
 }
 
 function json(data, status) {
