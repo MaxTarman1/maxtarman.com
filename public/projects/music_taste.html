@@ -106,12 +106,26 @@
                 params.set('limit', limit);
             }
 
-            const response = await fetch(apiUrl + '?' + params.toString());
-            if (!response.ok) {
+            let response;
+            try {
+                response = await fetch(apiUrl + '?' + params.toString());
+            } catch (err) {
                 throw new Error('Last.fm could not be reached. Please try again.');
             }
 
-            const result = await response.json();
+            let result = null;
+            try {
+                result = await response.json();
+            } catch (err) {
+                // Not JSON, e.g. a 404 page when the API route isn't deployed.
+            }
+            if (!response.ok) {
+                const detail = result && (result.message || result.error);
+                throw new Error(detail || ('Last.fm request failed (HTTP ' + response.status + ').'));
+            }
+            if (!result) {
+                throw new Error('Last.fm returned an unreadable response.');
+            }
             if (result.error) {
                 throw new Error(result.message || 'Last.fm returned an error.');
             }
