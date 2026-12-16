@@ -3,10 +3,248 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>my music taste</title>
+    <title>My Music Taste</title>
+    <link rel="stylesheet" href="../general.css">
+    <style>
+        main {
+            max-width: 960px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .music-form,
+        .music-card {
+            margin: 1.5rem 0;
+            padding: 1.25rem;
+            border: 1px solid #d8d8d8;
+            border-radius: 8px;
+        }
+
+        .music-form label {
+            display: block;
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+
+        .music-form input {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 32rem;
+            margin-top: 0.35rem;
+            padding: 0.65rem;
+        }
+
+        .music-form button {
+            margin-top: 1rem;
+            padding: 0.65rem 1rem;
+            cursor: pointer;
+        }
+
+        .music-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .music-card h2 {
+            margin-top: 0;
+        }
+
+        .music-card ol {
+            padding-left: 1.5rem;
+        }
+
+        .music-card li {
+            margin: 0.65rem 0;
+        }
+
+        #status {
+            min-height: 1.5em;
+        }
+    </style>
 </head>
 <body>
-    <h1>My Music Taste</h1>
-    <p>This is a simple page about my music preferences.</p>
+    <script>
+        fetch('../nav.html')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Navigation could not be loaded.');
+                }
+                return response.text();
+            })
+            .then(data => document.body.insertAdjacentHTML('afterbegin', data))
+            .catch(error => console.error('Error loading navigation:', error));
+    </script>
+    <main>
+        <h1>My Music Taste</h1>
+        <p>Explore my Last.fm listening stats and recently played tracks.</p>
+
+        <form id="lastfm-form" class="music-form">
+            <label for="username">Last.fm username</label>
+            <input id="username" name="username" value="Fluffy205" required autocomplete="username">
+
+            <label for="api-key">Last.fm API key</label>
+            <input id="api-key" name="api-key" type="password" required autocomplete="off">
+            <p>Your key is sent to Last.fm for these requests and is not saved by this page.</p>
+
+            <button type="submit">Load my music</button>
+        </form>
+
+        <p id="status" role="status" aria-live="polite">Enter your Last.fm API key to load your listening information.</p>
+
+        <section id="profile" class="music-card" aria-live="polite" hidden></section>
+        <div class="music-grid">
+            <section id="top-artists" class="music-card" aria-live="polite" hidden></section>
+            <section id="top-tracks" class="music-card" aria-live="polite" hidden></section>
+        </div>
+        <section id="recent-tracks" class="music-card" aria-live="polite" hidden></section>
+    </main>
+
+    <script>
+        const apiUrl = 'https://ws.audioscrobbler.com/2.0/';
+        const form = document.getElementById('lastfm-form');
+        const status = document.getElementById('status');
+        const sections = {
+            profile: document.getElementById('profile'),
+            artists: document.getElementById('top-artists'),
+            tracks: document.getElementById('top-tracks'),
+            recent: document.getElementById('recent-tracks')
+        };
+
+        async function lastfm(method, username, apiKey, limit) {
+            const params = new URLSearchParams({
+                method,
+                user: username,
+                api_key: apiKey,
+                format: 'json'
+            });
+            if (limit) {
+                params.set('limit', limit);
+            }
+
+            const response = await fetch(apiUrl + '?' + params.toString());
+            if (!response.ok) {
+                throw new Error('Last.fm could not be reached. Please try again.');
+            }
+
+            const result = await response.json();
+            if (result.error) {
+                throw new Error(result.message || 'Last.fm returned an error.');
+            }
+            return result;
+        }
+
+        function addText(parent, tag, text, className) {
+            const element = document.createElement(tag);
+            element.textContent = text;
+            if (className) {
+                element.className = className;
+            }
+            parent.appendChild(element);
+            return element;
+        }
+
+        function showList(section, title, entries, describeEntry) {
+            section.replaceChildren();
+            addText(section, 'h2', title);
+
+            if (!entries.length) {
+                addText(section, 'p', 'No listening information found.');
+            } else {
+                const list = document.createElement('ol');
+                entries.forEach(entry => {
+                    const item = document.createElement('li');
+                    describeEntry(item, entry);
+                    list.appendChild(item);
+                });
+                section.appendChild(list);
+            }
+            section.hidden = false;
+        }
+
+        function entryArray(value) {
+            if (!value) {
+                return [];
+            }
+            return Array.isArray(value) ? value : [value];
+        }
+
+        function trackArtist(track) {
+            return track.artist && (track.artist.name || track.artist['#text']) || 'Unknown artist';
+        }
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const apiKey = document.getElementById('api-key').value.trim();
+            if (!username || !apiKey) {
+                status.textContent = 'Enter both a Last.fm username and API key.';
+                return;
+            }
+
+            status.textContent = 'Loading Last.fm listening information…';
+            form.querySelector('button').disabled = true;
+            Object.values(sections).forEach(section => {
+                section.hidden = true;
+            });
+
+            try {
+                const [profileData, artistsData, tracksData, recentData] = await Promise.all([
+                    lastfm('user.getinfo', username, apiKey),
+                    lastfm('user.gettopartists', username, apiKey, 5),
+                    lastfm('user.gettoptracks', username, apiKey, 5),
+                    lastfm('user.getrecenttracks', username, apiKey, 10)
+                ]);
+                const profile = profileData.user;
+                if (!profile) {
+                    throw new Error('Last.fm did not return a user profile.');
+                }
+
+                sections.profile.replaceChildren();
+                addText(sections.profile, 'h2', profile.name + ' on Last.fm');
+                addText(sections.profile, 'p', (profile.playcount || '0') + ' total scrobbles');
+                const profileLink = document.createElement('a');
+                profileLink.href = 'https://www.last.fm/user/' + encodeURIComponent(username);
+                profileLink.textContent = 'View Last.fm profile';
+                profileLink.rel = 'noopener noreferrer';
+                sections.profile.appendChild(profileLink);
+                sections.profile.hidden = false;
+
+                const artists = entryArray(artistsData.topartists && artistsData.topartists.artist);
+                showList(sections.artists, 'Top artists', artists, (item, artist) => {
+                    addText(item, 'strong', artist.name || 'Unknown artist');
+                    if (artist.playcount) {
+                        addText(item, 'span', ' — ' + artist.playcount + ' plays');
+                    }
+                });
+
+                const tracks = entryArray(tracksData.toptracks && tracksData.toptracks.track);
+                showList(sections.tracks, 'Top tracks', tracks, (item, track) => {
+                    addText(item, 'strong', track.name || 'Unknown track');
+                    addText(item, 'span', ' — ' + trackArtist(track));
+                    if (track.playcount) {
+                        addText(item, 'span', ' (' + track.playcount + ' plays)');
+                    }
+                });
+
+                const recent = entryArray(recentData.recenttracks && recentData.recenttracks.track);
+                showList(sections.recent, 'Recently played', recent, (item, track) => {
+                    addText(item, 'strong', track.name || 'Unknown track');
+                    addText(item, 'span', ' — ' + trackArtist(track));
+                    if (track['@attr'] && track['@attr'].nowplaying === 'true') {
+                        addText(item, 'span', ' (now playing)');
+                    } else if (track.date && track.date.uts) {
+                        addText(item, 'span', ' — ' + new Date(Number(track.date.uts) * 1000).toLocaleString());
+                    }
+                });
+
+                status.textContent = 'Your Last.fm music information is up to date.';
+            } catch (error) {
+                status.textContent = error.message || 'Could not load Last.fm information.';
+            } finally {
+                form.querySelector('button').disabled = false;
+            }
+        });
+    </script>
 </body>
 </html>
